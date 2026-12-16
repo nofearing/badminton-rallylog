@@ -11,7 +11,15 @@ const today=()=>new Date().toLocaleDateString('sv-SE',{timeZone:'Asia/Taipei'})
 function attachEvents(list,catalog=events){for(const v of list){let e=catalog.find(x=>x.id===v.eid);if(!e)e=catalog.find(x=>x.name===v.event&&x.year===v.date.slice(0,4)&&!!x.demo===!!v.demo);if(!e){e={id:newId(),name:v.event,year:v.date.slice(0,4),demo:!!v.demo};catalog.push(e)}v.eid=e.id;v.event=e.name}}
 const courtOrder=[6,7,8,3,4,5,0,1,2],effects=['直接得分','迫使對手失誤','我方失誤','擺脫劣勢','取得主動','維持均勢','轉為被動','其他']
 function migrateNotes(list){for(const match of list)for(const r of match.r){if(Array.isArray(r.three)){const notes=r.three.map((v,i)=>v?'第'+(i+1)+'拍：'+v:'').filter(Boolean);if(notes.length)r.n=[r.n,notes.join('；')].filter(Boolean).join('\n');delete r.three}}}
-function renderPosition(){return '<div class="position-head"><b>我方位置</b><small>選填 · '+esc(d.p||'未標記')+'</small></div><div class="position-net">球網</div><div class="position-grid">'+courtOrder.map(i=>btn(pos[i],"pick('p',"+i+")",d.p===pos[i]?'on':'')).join('')+'</div>'}
+// 球場方向僅影響輸入畫面，位置名稱一律以我方球員視角儲存。
+let courtTop=false
+function toggleCourtSide(){courtTop=!courtTop;entry()}
+function renderPosition(){
+  const order=courtTop?[...courtOrder].reverse():courtOrder
+  const net='<div class="position-net">球網</div>'
+  const grid='<div class="position-grid">'+order.map(i=>btn(pos[i],"pick('p',"+i+")",d.p===pos[i]?'on':'')).join('')+'</div>'
+  return '<div class="position-head"><b>我方位置</b>'+btn('⇅ 我方在'+(courtTop?'上方':'下方'),'toggleCourtSide()','position-toggle on')+'</div><small class="position-status">選填 · '+esc(d.p||'未標記')+' · 左右以球員視角為準</small><div class="position-court '+(courtTop?'court-top':'court-bottom')+'">'+(courtTop?grid+net:net+grid)+'</div>'
+}
 const rows=()=>(m?.r||[]).filter(r=>!g||r.g==g),total=a=>a.reduce((v,r)=>v+r.w,0),time=t=>Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0')
 const dims=['移動與回位','出球合理性','出球品質'],ranges=['1–4','5–8','9–12','13+'],details=[
 [['啟動慢','移動不到位','失去平衡','回位慢'],['啟動快','移動到位','平衡穩定','銜接流暢']],
@@ -41,7 +49,7 @@ let out='<h2>'+ico('chart')+' 賽後檢討</h2><div class="focus">'+(top.length?
 for(let {v,i,n} of rank){let sub=details[i][0].map(t=>[t,issues.filter(x=>x.i==i&&x.note==t).length]).filter(x=>x[1]).sort((a,b)=>b[1]-a[1]);out+='<tr><td>'+v+'<small>'+sub.map(x=>x.join(' × ')).join('、')+'</small></td><td class="l">'+a.filter(r=>r.tags?.some(x=>x.good&&x.i==i)).length+'</td><td class="w">'+n+'</td></tr>'}
 return out+'</table><small>已標記 '+a.filter(r=>r.tags?.length).length+'／'+a.length+' 球，可複選。次數不代表失誤率。</small><h2>拍數與得分率</h2><table><tr><th>回合拍數</th><th>得分</th><th>失分</th><th>得分率</th></tr>'+[...ranges,''].map(v=>{let b=a.filter(r=>(r.len||'')==v),w=total(b);return '<tr><td>'+(v||'未標記')+'</td><td>'+w+'</td><td>'+(b.length-w)+'</td><td>'+(b.length?Math.round(100*w/b.length)+'%':'—')+'</td></tr>'}).join('')+'</table>'}
 function persist(){try{localStorage.rally=JSON.stringify(db);localStorage.sel=idx;localStorage.rallyEvents=JSON.stringify(events)}catch{alert('儲存空間不足，請立即匯出備份')}}
-function change(i){idx=Math.max(0,i);m=db[idx];if(!m)page=2;g=1;closeVideo();reset();persist();render()}
+function change(i){idx=Math.max(0,i);if(m!==db[idx])courtTop=false;m=db[idx];if(!m)page=2;g=1;closeVideo();reset();persist();render()}
 function nav(i){page=db.length?i:2;if(!page&&!g)g=1;reset();render()}
 function render(){
 if(!db.length)page=2;
